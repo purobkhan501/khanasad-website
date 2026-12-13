@@ -63,7 +63,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             languages: {
               ...(info.locales.has("bn") ? { bn: absoluteUrl(`/bn/writings/${slug}`) } : {}),
               ...(info.locales.has("en") ? { en: absoluteUrl(`/en/writings/${slug}`) } : {}),
-              "x-default": absoluteUrl(`/bn/writings/${slug}`),
+              "x-default": absoluteUrl(
+                info.locales.has("bn") ? `/bn/writings/${slug}` : `/en/writings/${slug}`,
+              ),
             },
           },
         });

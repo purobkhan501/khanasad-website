@@ -31,7 +31,7 @@ managed PostgreSQL server. Do not run PGlite on an ephemeral filesystem.
 - npm 10+.
 - A persistent disk for:
   - the database directory (`data/pglite` by default), or a managed PostgreSQL connection;
-  - uploaded images (`public/uploads` by default).
+  - uploaded images (`data/uploads` by default).
 - A reverse proxy with TLS (Caddy, nginx, Traefik, or a platform load balancer).
 - At least 1 GB RAM for a comfortable build; the site is small but Next.js builds need headroom.
 
@@ -383,7 +383,7 @@ from the web process without an unsubscribe mechanism and a verified sender doma
 - [ ] `ADMIN_PASSWORD` is unique and not the seeded default.
 - [ ] `.env` is readable only by the app user and never served.
 - [ ] `TRUST_PROXY` matches the actual topology.
-- [ ] Upload directory is inside `public/` and has a size quota at the proxy or volume.
+- [ ] `UPLOAD_DIR` (default `data/uploads`) is on a persistent volume with a size quota.
 - [ ] `client_max_body_size` is at least 12 MB if nginx is used.
 - [ ] Database and uploads are backed up and restores have been tested.
 - [ ] No debug endpoints, source maps or `.git` are exposed by the proxy.

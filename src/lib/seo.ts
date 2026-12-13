@@ -19,6 +19,8 @@ export function buildMetadata(options: {
   keywords?: string[];
   noindex?: boolean;
   absoluteTitle?: boolean;
+  /** Locales that have a real published translation. Defaults to both. */
+  availableLocales?: Locale[];
 }): Metadata {
   const {
     locale,
@@ -34,12 +36,23 @@ export function buildMetadata(options: {
     keywords,
     noindex,
     absoluteTitle,
+    availableLocales,
   } = options;
 
   const bnUrl = absoluteUrl(pathFor("bn", path));
   const enUrl = absoluteUrl(pathFor("en", path));
   const canonical = locale === "bn" ? bnUrl : enUrl;
   const ogImage = absoluteUrl(image || "/images/og-default.png");
+  const otherLocale: Locale = locale === "bn" ? "en" : "bn";
+  const available = new Set<Locale>(
+    availableLocales?.length ? availableLocales : (["bn", "en"] as Locale[]),
+  );
+  available.add(locale);
+
+  const languages: Record<string, string> = {};
+  if (available.has("bn")) languages.bn = bnUrl;
+  if (available.has("en")) languages.en = enUrl;
+  languages["x-default"] = languages.bn ?? languages.en;
 
   return {
     title: absoluteTitle ? { absolute: title } : title,
@@ -47,17 +60,13 @@ export function buildMetadata(options: {
     keywords,
     alternates: {
       canonical,
-      languages: {
-        bn: bnUrl,
-        en: enUrl,
-        "x-default": bnUrl,
-      },
+      languages,
     },
     robots: noindex ? { index: false, follow: false } : undefined,
     openGraph: {
       type,
       locale: OG_LOCALE[locale],
-      alternateLocale: OG_LOCALE[locale === "bn" ? "en" : "bn"],
+      ...(available.has(otherLocale) ? { alternateLocale: OG_LOCALE[otherLocale] } : {}),
       url: canonical,
       siteName,
       title,

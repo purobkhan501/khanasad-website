@@ -167,7 +167,7 @@ does not overwrite edited content.
 | `ADMIN_EMAIL` | First setup | Email for the seeded administrator. |
 | `ADMIN_PASSWORD` | First setup | Password for the seeded administrator. Minimum 10 characters recommended. |
 | `ADMIN_NAME` | First setup | Display name for the seeded administrator. |
-| `UPLOAD_DIR` | No | Persistent upload directory, default `./data/uploads`. Files are served through the authenticated-by-policy `/uploads/*` route, not statically from `public/`. |
+| `UPLOAD_DIR` | No | Persistent upload directory, default `./data/uploads`. Files are served through the `/uploads/*` route handler, not statically from `public/`. |
 | `TRUST_PROXY` | No | Set to `true` only behind a trusted reverse proxy so rate limiting can read `x-forwarded-for`. |
 
 Never commit `.env`. `.env.example` contains only placeholder/local values.
@@ -302,7 +302,7 @@ drizzle/                    SQL migrations
 scripts/setup-db.ts         migrate + seed
 scripts/seed.ts             idempotent launch content
 scripts/prepare-assets.ts   one-off asset conversion
-public/                     images, icons, manifest assets, uploads
+public/                     images, icons and manifest assets
 data/pglite/                local database (generated, not committed)
 ```
 
@@ -440,7 +440,7 @@ See [DEPLOYMENT.md](./DEPLOYMENT.md) for the full checklist. The short version:
 
 1. Provision a Node 20 host with a persistent disk.
 2. Set `SITE_URL=https://your-domain`, a real `ADMIN_EMAIL`/`ADMIN_PASSWORD`, and keep
-   `UPLOAD_DIR` inside `public/` or on a mounted persistent volume.
+   `UPLOAD_DIR` on a persistent volume (default `data/uploads`).
 3. Run `npm ci`, `npm run build`, then `npm start` behind HTTPS.
 4. Back up the database directory and uploaded files.
 5. Replace local PGlite/uploads with managed PostgreSQL and object storage before running more

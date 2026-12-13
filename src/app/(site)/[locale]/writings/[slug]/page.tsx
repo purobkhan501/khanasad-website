@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, MessageSquare } from "lucide-react";
-import { isLocale, getDictionary } from "@/lib/i18n";
+import { isLocale, getDictionary, type Locale } from "@/lib/i18n";
 import {
   getAdjacentArticles,
   getApprovedComments,
@@ -61,6 +61,9 @@ export async function generateMetadata({
     modifiedTime: article.updatedAt.toISOString(),
     authors: [article.byline || (locale === "bn" ? settings.siteNameBn : settings.siteNameEn)],
     keywords: article.categoryName ? [article.categoryName] : undefined,
+    availableLocales: article.translations
+      .map((translation) => translation.locale)
+      .filter((value): value is Locale => value === "bn" || value === "en"),
   });
 }
 
