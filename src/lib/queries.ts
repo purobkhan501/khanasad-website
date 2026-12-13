@@ -476,7 +476,14 @@ export async function getSitemapEntries() {
       })
       .from(articles)
       .innerJoin(articleTranslations, eq(articleTranslations.articleId, articles.id))
-      .where(and(inArray(articles.status, [...PUBLIC_STATUSES]), lte(articles.publishedAt, new Date())));
+      .where(
+        and(
+          inArray(articles.status, [...PUBLIC_STATUSES]),
+          lte(articles.publishedAt, new Date()),
+          // A translation that is still hidden must not be advertised to crawlers.
+          eq(articleTranslations.published, true),
+        ),
+      );
     return rows;
   } catch {
     return [];

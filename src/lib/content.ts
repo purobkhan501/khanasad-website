@@ -47,11 +47,15 @@ export function sanitizeArticleHtml(html: string): string {
       a: (tagName, attribs) => {
         const href = attribs.href ?? "#";
         const external = /^https?:\/\//i.test(href);
+        // Any link that opens a new tab must not be able to reach back into this page.
+        const opensNewTab = external || attribs.target === "_blank";
+        const attributes = { ...attribs };
+        if (!opensNewTab) delete attributes.target;
         return {
           tagName,
           attribs: {
-            ...attribs,
-            ...(external ? { target: "_blank", rel: "noopener noreferrer" } : {}),
+            ...attributes,
+            ...(opensNewTab ? { target: "_blank", rel: "noopener noreferrer" } : {}),
           },
         };
       },

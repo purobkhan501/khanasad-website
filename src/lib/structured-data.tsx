@@ -101,7 +101,8 @@ export function bookSchema(book: Book, locale: Locale, authorName: string) {
     datePublished: book.year ? String(book.year) : undefined,
     url: book.purchaseUrl ?? absoluteUrl(`/${locale}/books`),
     ...(book.purchaseUrl
-      ? { offers: { "@type": "Offer", url: book.purchaseUrl, availability: "https://schema.org/InStock" } }
+      ? // Stock status is not tracked, so it is deliberately not claimed here.
+        { offers: { "@type": "Offer", url: book.purchaseUrl } }
       : {}),
   };
 }
