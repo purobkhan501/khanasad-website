@@ -1,6 +1,22 @@
 type Bucket = { count: number; resetAt: number };
 
-const buckets = new Map<string, Bucket>();
+const MAX_BUCKETS = 10_000;
+
+// Keep one map per process even if Next.js bundles this module into several
+// server chunks (route handlers, server actions, pages), otherwise each chunk
+// would count attempts separately.
+const globalForRateLimit = globalThis as unknown as {
+  __asadRateBuckets?: Map<string, Bucket>;
+  __asadRateSweeper?: boolean;
+};
+
+const buckets: Map<string, Bucket> = (globalForRateLimit.__asadRateBuckets ??= new Map<string, Bucket>());
+
+function sweep(now: number) {
+  for (const [key, bucket] of buckets) {
+    if (bucket.resetAt <= now) buckets.delete(key);
+  }
+}
 
 /**
  * Small in-process fixed-window limiter for authentication and public forms.
@@ -8,6 +24,8 @@ const buckets = new Map<string, Bucket>();
  */
 export function rateLimit(key: string, limit: number, windowMs: number): { ok: boolean; remaining: number } {
   const now = Date.now();
+  if (buckets.size >= MAX_BUCKETS) sweep(now);
+
   const bucket = buckets.get(key);
 
   if (!bucket || bucket.resetAt <= now) {
@@ -24,12 +42,8 @@ export function rateLimit(key: string, limit: number, windowMs: number): { ok: b
 }
 
 // Periodically clear expired entries without holding the process open.
-if (typeof setInterval === "function") {
-  const interval = setInterval(() => {
-    const now = Date.now();
-    for (const [key, bucket] of buckets) {
-      if (bucket.resetAt <= now) buckets.delete(key);
-    }
-  }, 10 * 60 * 1000);
+if (!globalForRateLimit.__asadRateSweeper && typeof setInterval === "function") {
+  globalForRateLimit.__asadRateSweeper = true;
+  const interval = setInterval(() => sweep(Date.now()), 10 * 60 * 1000);
   if (typeof interval === "object" && "unref" in interval) interval.unref();
 }

@@ -5,14 +5,21 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { comments, contactMessages, subscribers, users } from "@/lib/db/schema";
-import { requireAdmin, requireUser } from "@/lib/auth/session";
+import { destroyUserSessions, requireAdmin, requireUser } from "@/lib/auth/session";
 import { hashPassword } from "@/lib/auth/password";
 import type { AdminFormState } from "@/lib/admin/types";
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MIN_PASSWORD_LENGTH = 10;
+const MAX_PASSWORD_LENGTH = 128;
 
 function text(formData: FormData, key: string): string {
   return String(formData.get(key) ?? "").trim();
+}
+
+// Passwords are never trimmed: sign-in compares the exact characters typed.
+function rawPassword(formData: FormData): string {
+  return String(formData.get("password") ?? "");
 }
 
 function safeReturn(value: string, fallback: string): string {
@@ -117,12 +124,16 @@ export async function createUser(
 
   const name = text(formData, "name");
   const email = text(formData, "email").toLowerCase();
-  const password = text(formData, "password");
+  const password = rawPassword(formData);
   const role = text(formData, "role") === "ADMIN" ? "ADMIN" : "EDITOR";
 
   if (!name) errors.name = "Enter the editor's name.";
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Enter a valid email address.";
-  if (password.length < 10) errors.password = "Use at least 10 characters.";
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = `Use at least ${MIN_PASSWORD_LENGTH} characters.`;
+  } else if (password.length > MAX_PASSWORD_LENGTH) {
+    errors.password = `Use at most ${MAX_PASSWORD_LENGTH} characters.`;
+  }
 
   if (Object.keys(errors).length) {
     return { status: "error", message: "The account could not be created.", errors };
@@ -183,13 +194,24 @@ export async function resetUserPassword(
 ): Promise<AdminFormState> {
   await requireAdmin();
   const id = text(formData, "id");
-  const password = text(formData, "password");
+  const password = rawPassword(formData);
 
   if (!UUID_PATTERN.test(id)) {
     return { status: "error", message: "Invalid account reference." };
   }
-  if (password.length < 10) {
-    return { status: "error", message: "Use a password of at least 10 characters.", errors: { password: "Too short." } };
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    return {
+      status: "error",
+      message: `Use a password of at least ${MIN_PASSWORD_LENGTH} characters.`,
+      errors: { password: "Too short." },
+    };
+  }
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    return {
+      status: "error",
+      message: `Use a password of at most ${MAX_PASSWORD_LENGTH} characters.`,
+      errors: { password: "Too long." },
+    };
   }
 
   const target = await db.select({ email: users.email }).from(users).where(eq(users.id, id)).limit(1);
@@ -200,6 +222,9 @@ export async function resetUserPassword(
       .update(users)
       .set({ passwordHash: await hashPassword(password), updatedAt: new Date() })
       .where(eq(users.id, id));
+    // A reset usually means the old password may be known to someone else, so every
+    // existing session for the account must stop working.
+    await destroyUserSessions(id);
   } catch (error) {
     console.error("[admin] could not reset password", error);
     return { status: "error", message: "The password could not be reset. Please try again." };
