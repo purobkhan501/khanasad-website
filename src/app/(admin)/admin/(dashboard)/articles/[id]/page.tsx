@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { requireUser } from "@/lib/auth/session";
 import { getAdminArticle, getAdminCategories, getAdminTags } from "@/lib/admin/queries";
-import { formatShortDate } from "@/lib/utils";
+import { formatShortDate, toSiteDateTimeInput } from "@/lib/utils";
 import { AdminNotice, AdminPageHeader, StatusBadge } from "@/components/admin/ui";
 import { DeleteForm } from "@/components/admin/delete-form";
 import { ArticleForm, type ArticleFormInitial } from "@/components/admin/article-form";
@@ -15,12 +15,6 @@ export const dynamic = "force-dynamic";
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-function localInput(date: Date | null): string {
-  if (!date) return "";
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
 
 export default async function EditArticlePage({
   params,
@@ -48,7 +42,7 @@ export default async function EditArticlePage({
     id: article.id,
     slug: article.slug,
     status: article.status,
-    publishedAt: localInput(article.publishedAt),
+    publishedAt: toSiteDateTimeInput(article.publishedAt),
     categoryId: article.categoryId ?? "",
     featured: article.featured,
     allowComments: article.allowComments,

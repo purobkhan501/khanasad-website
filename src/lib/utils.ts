@@ -15,6 +15,35 @@ export function formatNumber(value: number, locale: "bn" | "en"): string {
   return locale === "bn" ? toBnDigits(value) : String(value);
 }
 
+/** The archive is edited and read in Bangladesh time, whatever time zone the server runs in. */
+export const SITE_TIME_ZONE = "Asia/Dhaka";
+const SITE_UTC_OFFSET = "+06:00"; // Bangladesh has no daylight saving time
+
+/** Formats a date for an <input type="datetime-local"> in Bangladesh time. */
+export function toSiteDateTimeInput(date: Date | null | undefined): string {
+  if (!date || Number.isNaN(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SITE_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
+  return `${get("year")}-${get("month")}-${get("day")}T${get("hour")}:${get("minute")}`;
+}
+
+/** Parses the value of an <input type="datetime-local"> as Bangladesh time. */
+export function parseSiteDateTimeInput(value: string): Date | null {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const isLocalInput = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(trimmed);
+  const date = new Date(isLocalInput ? `${trimmed}${SITE_UTC_OFFSET}` : trimmed);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 export function formatDate(date: Date | string | null | undefined, locale: "bn" | "en"): string {
   if (!date) return "";
   const d = typeof date === "string" ? new Date(date) : date;
@@ -23,6 +52,7 @@ export function formatDate(date: Date | string | null | undefined, locale: "bn" 
     day: "numeric",
     month: "long",
     year: "numeric",
+    timeZone: SITE_TIME_ZONE,
   }).format(d);
 }
 
@@ -34,6 +64,7 @@ export function formatShortDate(date: Date | string | null | undefined, locale: 
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: SITE_TIME_ZONE,
   }).format(d);
 }
 
@@ -43,11 +74,11 @@ export function stripHtml(html: string): string {
     .replace(/<script[\s\S]*?<\/script>/gi, " ")
     .replace(/<[^>]+>/g, " ")
     .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")
     .replace(/&gt;/gi, ">")
     .replace(/&quot;/gi, '"')
     .replace(/&#39;/gi, "'")
+    .replace(/&amp;/gi, "&")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -116,6 +147,8 @@ export function initials(name: string): string {
 }
 
 export function csvEscape(value: string | null | undefined): string {
-  const safe = value ?? "";
+  let safe = value ?? "";
+  // Spreadsheet apps treat cells that start with these characters as formulas.
+  if (/^[=+\-@\t\r]/.test(safe)) safe = `'${safe}`;
   return `"${safe.replace(/"/g, '""')}"`;
 }

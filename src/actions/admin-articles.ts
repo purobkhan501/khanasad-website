@@ -12,7 +12,7 @@ import {
 } from "@/lib/db/schema";
 import { requireUser } from "@/lib/auth/session";
 import { sanitizeArticleHtml } from "@/lib/content";
-import { createSlug, excerptFromHtml, readingMinutes, stripHtml, validSlug } from "@/lib/utils";
+import { createSlug, excerptFromHtml, parseSiteDateTimeInput, readingMinutes, stripHtml, validSlug } from "@/lib/utils";
 import type { AdminFormState } from "@/lib/admin/types";
 
 type ParsedTranslation = {
@@ -62,10 +62,9 @@ function httpUrl(value: string, errors: Record<string, string>, key: string): st
   }
 }
 
+// The date field is entered in Bangladesh time, regardless of the server's time zone.
 function parseDateTime(value: string): Date | null {
-  if (!value) return null;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return parseSiteDateTimeInput(value);
 }
 
 function readTranslation(formData: FormData, locale: "bn" | "en"): ParsedTranslation {
